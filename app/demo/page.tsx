@@ -256,11 +256,14 @@ export default function DemoPage() {
 
       {/* Interactive stress test */}
       <h2
-        className="font-display text-[22px] font-medium text-ink-900 mb-4"
+        className="font-display text-[22px] font-medium text-ink-900 mb-2"
         style={{ letterSpacing: "-0.02em" }}
       >
-        Live stress test
+        Live workflow — extract, calculate, download
       </h2>
+      <p className="text-[13px] text-ink-600 mb-4 leading-relaxed">
+        Paste notes, click <strong className="font-medium text-ink-900">Run extraction &amp; build line sheet</strong> — full vs math runs against real box office data, then download CSV or print.
+      </p>
       <DemoStressTest />
 
       <div className="mt-12 pt-8 border-t border-ink-200/60 flex flex-wrap items-center justify-between gap-4">

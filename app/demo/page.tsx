@@ -1,14 +1,14 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
   Sparkles,
   FileSpreadsheet,
-  AlertTriangle,
   Check,
   X,
 } from "lucide-react";
-import { ParsePlayground } from "@/components/demo/parse-playground";
+import { DemoStressTest } from "@/components/demo/demo-stress-test";
 import { DEMO_SCENARIOS, outcomeLabel } from "@/lib/demoScenarios";
 import {
   Card,
@@ -261,7 +261,7 @@ export default function DemoPage() {
       >
         Live stress test
       </h2>
-      <ParsePlayground />
+      <DemoStressTest />
 
       <div className="mt-12 pt-8 border-t border-ink-200/60 flex flex-wrap items-center justify-between gap-4">
         <span className="text-[12px] text-ink-400">
@@ -326,7 +326,7 @@ function Rule({
   n: number;
   ok?: boolean;
   warn?: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="flex gap-3">

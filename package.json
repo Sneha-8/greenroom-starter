@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
+    "dev:clean": "sh -c 'for p in 3000 3001; do lsof -ti :$p | xargs kill -9 2>/dev/null; done; exec next dev -H 127.0.0.1 -p 3000'",
+    "preview": "npm run build && next start -H 127.0.0.1 -p 3000",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

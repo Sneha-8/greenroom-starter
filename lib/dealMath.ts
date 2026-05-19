@@ -30,19 +30,33 @@
 
 import type { Deal, Expense, TicketSale, Bonus } from "@/db/schema";
 
+export type SettlementStep = {
+  label: string;
+  value: number;
+  note?: string;
+  source?: "ticketing" | "expense" | "deal_term" | "calculation";
+};
+
+export type VsComparison = {
+  optionA: number;
+  optionB: number;
+  winner: "guarantee" | "percentage";
+  percentageBasis: "gross" | "net";
+  percentageBasisAmount: number;
+};
+
 export type SettlementCalculation =
   | {
       supported: true;
       grossBoxOffice: number;
       netBoxOffice: number;
+      totalFees: number;
       totalExpenses: number;
       totalToArtist: number;
-      steps: { label: string; value: number; note?: string }[];
+      steps: SettlementStep[];
       finalFormula: string;
-      // Bonuses that were applied. Empty array if no bonuses on the deal,
-      // or if no bonuses triggered.
+      vsComparison?: VsComparison;
       bonusesApplied: { label: string; amount: number; reason: string }[];
-      // Bonuses that exist on the deal but didn't trigger (helpful context).
       bonusesNotTriggered: { label: string; amount: number; reason: string }[];
     }
   | {
@@ -103,6 +117,7 @@ export function calculateSettlement(input: CalcInput): SettlementCalculation {
       supported: true,
       grossBoxOffice,
       netBoxOffice,
+      totalFees,
       totalExpenses,
       totalToArtist: deal.guaranteeAmount + bonusResult.totalApplied,
       steps: [
@@ -110,6 +125,7 @@ export function calculateSettlement(input: CalcInput): SettlementCalculation {
           label: "Flat guarantee",
           value: deal.guaranteeAmount,
           note: "No expense deductions. The guarantee is the floor.",
+          source: "deal_term",
         },
         ...bonusResult.applied.map((b) => ({
           label: b.label,
@@ -145,14 +161,20 @@ export function calculateSettlement(input: CalcInput): SettlementCalculation {
       supported: true,
       grossBoxOffice,
       netBoxOffice,
+      totalFees,
       totalExpenses,
       totalToArtist: payout + bonusResult.totalApplied,
       steps: [
-        { label: "Gross box office", value: grossBoxOffice },
+        {
+          label: "Gross box office",
+          value: grossBoxOffice,
+          source: "ticketing",
+        },
         {
           label: `× ${(deal.percentage * 100).toFixed(0)}%`,
           value: payout,
           note: "Percentage of gross — no expense deductions.",
+          source: "calculation",
         },
         ...bonusResult.applied.map((b) => ({
           label: b.label,
@@ -163,6 +185,136 @@ export function calculateSettlement(input: CalcInput): SettlementCalculation {
       finalFormula: bonusResult.applied.length
         ? `gross × ${deal.percentage} + bonuses = ${(payout + bonusResult.totalApplied).toFixed(2)}`
         : `gross × ${deal.percentage} = ${payout.toFixed(2)}`,
+      bonusesApplied: bonusResult.applied,
+      bonusesNotTriggered: bonusResult.notTriggered,
+    };
+  }
+
+  // ---------- vs deal (guarantee vs %, whichever greater) ----------
+  if (deal.dealType === "vs") {
+    if (deal.guaranteeAmount == null || deal.percentage == null) {
+      return {
+        supported: false,
+        reason: "Vs deal is missing a guarantee amount or percentage.",
+        dealType: deal.dealType,
+      };
+    }
+
+    const basis: "gross" | "net" = deal.percentageBasis === "gross" ? "gross" : "net";
+    const expensesDeductFromShare = basis === "net";
+
+    const percentageBasisAmount = expensesDeductFromShare
+      ? netBoxOffice - totalExpenses
+      : grossBoxOffice;
+
+    const optionA = deal.guaranteeAmount;
+    const optionB = percentageBasisAmount * deal.percentage;
+    const winner: VsComparison["winner"] =
+      optionA >= optionB ? "guarantee" : "percentage";
+    const totalToArtist = Math.max(optionA, optionB);
+
+    const bonusResult = applyBonuses(parseBonuses(deal), {
+      gross: grossBoxOffice,
+      tickets,
+      capacity: venueCapacity,
+    });
+
+    const steps: SettlementStep[] = [
+      {
+        label: "Gross box office",
+        value: grossBoxOffice,
+        source: "ticketing",
+        note: "From integrated ticketing",
+      },
+      {
+        label: "Less: platform fees",
+        value: -totalFees,
+        source: "ticketing",
+      },
+      {
+        label: "Net box office",
+        value: netBoxOffice,
+        source: "calculation",
+      },
+    ];
+
+    if (expensesDeductFromShare && totalExpenses > 0) {
+      steps.push({
+        label: "Less: passed-through expenses",
+        value: -totalExpenses,
+        source: "expense",
+        note: "Deducted before percentage (net deal)",
+      });
+      steps.push({
+        label: "Net after expenses",
+        value: percentageBasisAmount,
+        source: "calculation",
+      });
+    }
+
+    steps.push(
+      {
+        label: "Option A — Guarantee",
+        value: optionA,
+        source: "deal_term",
+      },
+      {
+        label: `Option B — ${(deal.percentage * 100).toFixed(0)}% of ${basis}`,
+        value: optionB,
+        source: "deal_term",
+        note: expensesDeductFromShare
+          ? `${(deal.percentage * 100).toFixed(0)}% × ${percentageBasisAmount.toLocaleString("en-US", { style: "currency", currency: "USD" })}`
+          : `${(deal.percentage * 100).toFixed(0)}% × gross (expenses not deducted from artist share)`,
+      },
+      {
+        label:
+          winner === "guarantee"
+            ? "Result: Option A (guarantee) is greater"
+            : "Result: Option B (percentage) is greater",
+        value: totalToArtist,
+        source: "calculation",
+      },
+    );
+
+    if (!expensesDeductFromShare && totalExpenses > 0) {
+      steps.push({
+        label: "Expenses (venue pass-through, not deducted from artist)",
+        value: -totalExpenses,
+        source: "expense",
+        note: "Shown for transparency — per deal, these do not reduce the artist payment",
+      });
+    }
+
+    const pctLabel = (deal.percentage * 100).toFixed(0);
+    const finalFormula =
+      winner === "guarantee"
+        ? `guarantee $${optionA.toLocaleString()} > ${pctLabel}% of ${basis} $${optionB.toFixed(2)}`
+        : `${pctLabel}% of ${basis} $${optionB.toFixed(2)} > guarantee $${optionA.toLocaleString()}`;
+
+    return {
+      supported: true,
+      grossBoxOffice,
+      netBoxOffice,
+      totalFees,
+      totalExpenses,
+      totalToArtist: totalToArtist + bonusResult.totalApplied,
+      vsComparison: {
+        optionA,
+        optionB,
+        winner,
+        percentageBasis: basis,
+        percentageBasisAmount,
+      },
+      steps: [
+        ...steps,
+        ...bonusResult.applied.map((b) => ({
+          label: b.label,
+          value: b.amount,
+          note: b.reason,
+          source: "deal_term" as const,
+        })),
+      ],
+      finalFormula,
       bonusesApplied: bonusResult.applied,
       bonusesNotTriggered: bonusResult.notTriggered,
     };

@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/card";
 import { StatusBadge, DealTypeBadge, PlainBadge } from "@/components/ui/badge";
 import { calculateSettlement } from "@/lib/dealMath";
+import { SettlementLineSheet } from "@/components/settlement/settlement-line-sheet";
+import { SharePreviewButton } from "@/components/settlement/share-preview-button";
 import {
   formatMoney,
   formatShowDateFull,
@@ -78,8 +80,18 @@ export default async function SettlePage({
   const isDisputed = settlement?.status === "disputed" || settlement?.status === "revised" || !!settlement?.disputedAt;
   const disputedRecoupValue = disputedRecoups.reduce((s, r) => s + r.amount, 0);
 
+  const isVsSupported = calc.supported && deal.dealType === "vs";
+
   return (
-    <div className={`px-12 py-10 max-w-7xl ${isDisputed ? "bg-gradient-to-b from-rose-50/30 via-canvas to-canvas" : ""}`}>
+    <div
+      className={`px-12 py-10 max-w-7xl ${
+        isDisputed
+          ? "bg-gradient-to-b from-rose-50/30 via-canvas to-canvas"
+          : isVsSupported
+            ? "bg-gradient-to-b from-ink-900/5 via-canvas to-canvas min-h-screen"
+            : ""
+      }`}
+    >
       <BackLink showId={show.id} />
 
       <div className="mb-20">
@@ -139,7 +151,12 @@ export default async function SettlePage({
             expenseRowCount={expenses.length}
           />
         ) : (
-          <SupportedSettlement calc={calc} existingSettlement={settlement} />
+          <SupportedSettlement
+            calc={calc}
+            existingSettlement={settlement}
+            showId={show.id}
+            dealType={deal.dealType}
+          />
         )}
 
         {recoups.length > 0 && <RecoupsSection recoups={recoups} />}
@@ -488,6 +505,8 @@ function UnsupportedDeal({
 function SupportedSettlement({
   calc,
   existingSettlement,
+  showId,
+  dealType,
 }: {
   calc: Extract<
     ReturnType<typeof calculateSettlement>,
@@ -496,9 +515,17 @@ function SupportedSettlement({
   existingSettlement: NonNullable<
     Awaited<ReturnType<typeof getShowById>>
   >["settlement"];
+  showId: string;
+  dealType: string;
 }) {
+  const nightMode = dealType === "vs";
+
   return (
     <>
+      <div className="flex justify-end mb-4">
+        <SharePreviewButton showId={showId} />
+      </div>
+
       {/* Hero number */}
       <div className="text-center py-10 mb-2">
         <div className="eyebrow text-[10px] text-ink-400 mb-3">Total to artist</div>
@@ -531,42 +558,17 @@ function SupportedSettlement({
         )}
       </div>
 
-      {/* Worksheet breakdown */}
       <Card accent="brand">
         <CardHeader>
           <div>
-            <CardTitle>Settlement worksheet</CardTitle>
-            <CardDescription className="font-mono">
+            <CardTitle>Deal Sheet — settlement worksheet</CardTitle>
+            <CardDescription className="font-mono text-[12px]">
               {calc.finalFormula}
             </CardDescription>
           </div>
         </CardHeader>
-        <CardContent className="divide-y divide-ink-100/80">
-          <Row
-            label="Gross box office"
-            value={formatMoney(calc.grossBoxOffice)}
-          />
-          <Row label="Net box office" value={formatMoney(calc.netBoxOffice)} />
-          <Row
-            label="Total expenses (passed through)"
-            value={formatMoney(calc.totalExpenses)}
-          />
-          <div className="pt-3" />
-          {calc.steps.map((step, i) => (
-            <Row
-              key={i}
-              label={step.label}
-              value={formatMoney(step.value)}
-              note={step.note}
-            />
-          ))}
-          <div className="pt-3" />
-          <div className="flex items-baseline justify-between py-3 font-semibold">
-            <span className="text-[13px] text-ink-900">Total to artist</span>
-            <span className="text-[18px] font-mono tabular text-ink-900">
-              {formatMoney(calc.totalToArtist)}
-            </span>
-          </div>
+        <CardContent className="p-0 overflow-hidden">
+          <SettlementLineSheet calc={calc} nightMode={nightMode} />
         </CardContent>
       </Card>
 

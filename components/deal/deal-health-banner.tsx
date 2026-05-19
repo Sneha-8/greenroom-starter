@@ -1,0 +1,49 @@
+import { AlertCircle, Mail } from "lucide-react";
+import type { DealHealthWarning } from "@/lib/dealHealth";
+
+export function DealHealthBanner({ warnings }: { warnings: DealHealthWarning[] }) {
+  if (warnings.length === 0) return null;
+
+  return (
+    <div className="mb-6 space-y-2">
+      <div className="eyebrow text-[10px] text-ink-500 mb-1">
+        Deal health — fix on Wednesday, not at 2am
+      </div>
+      {warnings.map((w) => (
+        <div
+          key={w.id}
+          className={`rounded-lg p-4 flex gap-3 ring-1 ring-inset ${
+            w.severity === "error"
+              ? "bg-rose-50/80 ring-rose-200/70"
+              : w.severity === "warn"
+                ? "bg-amber-50/60 ring-amber-200/60"
+                : "bg-sky-50/50 ring-sky-200/50"
+          }`}
+        >
+          <AlertCircle
+            className={`h-4 w-4 mt-0.5 shrink-0 ${
+              w.severity === "error"
+                ? "text-rose-700"
+                : w.severity === "warn"
+                  ? "text-amber-700"
+                  : "text-sky-700"
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-semibold text-ink-900">{w.title}</div>
+            <p className="text-[12px] text-ink-600 mt-0.5 leading-relaxed">{w.detail}</p>
+            {w.action === "email_agent" && (
+              <button
+                type="button"
+                className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-700 hover:text-brand-800"
+              >
+                <Mail className="h-3 w-3" />
+                Draft clarification email
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

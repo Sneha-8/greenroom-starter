@@ -19,6 +19,9 @@ import {
 import { StatusBadge, DealTypeBadge, PlainBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseBonuses } from "@/lib/dealMath";
+import { getDealHealthWarnings } from "@/lib/dealHealth";
+import { DealSheetEntry } from "@/components/deal/deal-sheet-entry";
+import { DealHealthBanner } from "@/components/deal/deal-health-banner";
 import {
   formatMoney,
   formatMoneyCompact,
@@ -74,6 +77,9 @@ export default async function ShowDetailPage({
     .reduce((s, c) => s + c.count, 0);
 
   const bonuses = deal ? parseBonuses(deal) : [];
+  const dealHealthWarnings = deal
+    ? getDealHealthWarnings({ deal, expenses })
+    : [];
 
   const isDisputed = settlement?.status === "disputed";
 
@@ -139,6 +145,8 @@ export default async function ShowDetailPage({
       </div>
 
       <div className="px-12 pb-12">
+        {deal && <DealHealthBanner warnings={dealHealthWarnings} />}
+
         {show.internalNotes && (
           <div className="mb-8 mt-1 rounded-lg bg-amber-50/50 ring-1 ring-amber-200/60 p-5 flex gap-3">
             <AlertCircle className="h-4 w-4 text-amber-700 mt-0.5 shrink-0" />
@@ -237,6 +245,12 @@ export default async function ShowDetailPage({
                       </div>
                     </div>
                   )}
+
+                  <DealSheetEntry
+                    showId={show.id}
+                    deal={deal}
+                    agentName={agent?.name}
+                  />
 
                   {deal.dealNotesFreetext && (
                     <div>

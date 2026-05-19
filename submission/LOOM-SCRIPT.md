@@ -11,11 +11,30 @@
 1. `npm run dev` → http://localhost:3000  
 2. Branch checked out; no env vars required.  
 3. Optional: reset DB if needed — `npm run db:reset`  
-4. Open tabs: show detail `show_0368`, settle page, memo PDF/Notion side-by-side for reference.
+4. Open tabs: **`/demo`**, show `show_0368`, settle page, memo export.
 
 ---
 
-## [0:00–0:45] Hook — the problem in one scene
+## [0:00–1:00] Start at `/demo` — show the difference
+
+**Navigate:** http://localhost:3000/demo (sidebar → **Submission demo → Open demo**)
+
+**Say:**  
+“This mirrors the case study’s ‘Case study mode’ card, but for my solution. Before/after in one glance, six edge-case scenarios, and a live parser stress test.”
+
+**Do:**
+
+1. Scroll **Before vs after** — starter empty state vs Deal Sheet.  
+2. Point at **edge-case table** — full calculate vs review vs blocked.  
+3. Open **Live stress test** — run “Ambiguous gross vs net” → show warnings.  
+4. Read **Do we create new fields?** — existing schema first, no silent columns.
+
+**Say:**  
+“When prose is ambiguous we don’t invent fields — we warn and force Wednesday clarification.”
+
+---
+
+## [1:00–1:45] Hook — the problem in one scene
 
 **Say:**  
 “It’s 2:14am at The Crescent. Mariana has gross, fees, and receipts—but Greenroom’s calculator stops at flat deals. For vs deals she’s in a Google Sheet. Diego can’t see the math. Pri’s memo: 82% of venues bypass us for spreadsheets. This isn’t a UI polish problem—the deal never became structured, so the product can’t calculate or show proof.”

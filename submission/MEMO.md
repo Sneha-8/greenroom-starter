@@ -184,7 +184,42 @@ Stress test: phone glare, TM pointing at hospitality—Mariana scrolls one sheet
 
 ---
 
-## 7. Trade-offs (honest)
+## 7. Edge cases, stress tests, and when we add fields
+
+### 7.1 Three outcomes (not binary “AI works / fails”)
+
+| Outcome | Meaning | Example |
+|---------|---------|---------|
+| **Full calculate** | Parser fills standard vs fields; Mariana confirms; line sheet runs | Quiet Houses — `$6,583 vs 85% of GROSS` |
+| **Review required** | Partial extract + warnings; confirm only after edits | Gross/net conflict; tier ratchet; Coastal Spell recoup |
+| **Cannot auto-fill** | Sparse prose; force manual type or better source doc | “Back-end deal. Talk to agent.” |
+
+The in-app demo at **`/demo`** runs six scenarios through the live parser so reviewers can stress-test this matrix.
+
+### 7.2 Ambiguous deals — product behavior
+
+- **Gross vs net in same email:** Error-level warning; no silent pick. Mariana chooses basis at confirm.  
+- **Marketing recoup without inside/outside cap:** Warn on Wednesday; recoup handled at settlement via existing `recoups_json`, not a new deal column.  
+- **Tier ratchet / walkout:** Flag “complex terms”; estimate standard vs; disclose on line sheet; full math in v1.5 via `bonuses_json`.  
+- **Missing guarantee or %:** Field stays empty with `unclear` confidence; deal_type may be `unknown` until Mariana fixes.
+
+### 7.3 Do we create new structured fields?
+
+**Default: no.** Use existing deal columns + freetext + settlement recoups.
+
+| Situation | Approach |
+|-----------|----------|
+| Standard vs, caps, basis | Existing `deals` columns |
+| Prose the parser cannot structure | Keep in `deal_notes_freetext`; block calculate until resolved |
+| Recoups, overages | `settlements.recoups_json` at settle time |
+| Tier escalators | `bonuses_json` (v1.5) |
+| New column candidate | Only if recurring, machine-actionable, and no fit in schema — e.g. walkout threshold (v2) |
+
+**Principle:** Warnings and human confirm beat schema sprawl. A bad silent field is worse than an empty one.
+
+---
+
+## 8. Trade-offs (honest)
 
 1. **Parser imperfection** — Agents write ambiguity on purpose. Human review is the feature, not a bug.  
 2. **Standard vs only** — Complex deals get warnings, not false precision.  
@@ -194,7 +229,7 @@ Stress test: phone glare, TM pointing at hospitality—Mariana scrolls one sheet
 
 ---
 
-## 8. Roadmap (coupled slices, post-v1)
+## 9. Roadmap (coupled slices, post-v1)
 
 | Phase | Slice | Depends on |
 |-------|-------|------------|
@@ -208,7 +243,7 @@ Stress test: phone glare, TM pointing at hospitality—Mariana scrolls one sheet
 
 ---
 
-## 9. Validation plan
+## 10. Validation plan
 
 1. **Shadow week** — Mariana runs one vs show in Deal Sheet parallel to Sheet; diff totals.  
 2. **Extraction audit** — Sample 50 historical `deal_notes_freetext`; measure field accuracy.  
@@ -217,12 +252,13 @@ Stress test: phone glare, TM pointing at hospitality—Mariana scrolls one sheet
 
 ---
 
-## 10. How to review this submission
+## 11. How to review this submission
 
 | Artifact | Location |
 |----------|----------|
 | Code branch | `feature/deal-sheet-ai-parser` |
-| Demo path | `/shows/show_0368` → Paste deal → `/shows/show_0368/settle` |
+| **In-app demo** | **`/demo`** — before/after, edge-case matrix, live stress test |
+| Product path | `/shows/show_0368` → Paste deal → `/shows/show_0368/settle` |
 | Memo | `submission/MEMO.md` (this file) |
 | Loom script | `submission/LOOM-SCRIPT.md` |
 

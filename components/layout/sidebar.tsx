@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Lightbulb } from "lucide-react";
+import { BookOpen, Lightbulb, Sparkles } from "lucide-react";
 import { Logomark } from "@/components/brand/logo";
 import { NavLinks } from "./nav-links";
 
@@ -27,23 +27,46 @@ export function Sidebar() {
         <NavLinks />
       </nav>
 
-      <div className="mx-3 mb-3 rounded-lg border border-brand-200/40 bg-brand-50/30 p-3">
-        <div className="flex items-start gap-2">
-          <Lightbulb className="h-3.5 w-3.5 text-brand-600 mt-0.5 shrink-0" />
-          <div>
-            <div className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-brand-800 mb-1">
-              Case study mode
+      <div className="mx-3 mb-2 space-y-2">
+        <div className="rounded-lg border border-brand-200/40 bg-brand-50/30 p-3">
+          <div className="flex items-start gap-2">
+            <Lightbulb className="h-3.5 w-3.5 text-brand-600 mt-0.5 shrink-0" />
+            <div>
+              <div className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-brand-800 mb-1">
+                Case study mode
+              </div>
+              <p className="text-[11px] text-ink-500 leading-snug">
+                You&apos;re viewing a deliberately mediocre product.
+              </p>
+              <Link
+                href="/context"
+                className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-brand-700 hover:text-brand-800 hover:underline"
+              >
+                <BookOpen className="h-3 w-3" />
+                Where to start
+              </Link>
             </div>
-            <p className="text-[11px] text-ink-500 leading-snug">
-              You&apos;re viewing a deliberately mediocre product.
-            </p>
-            <Link
-              href="/context"
-              className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-brand-700 hover:text-brand-800 hover:underline"
-            >
-              <BookOpen className="h-3 w-3" />
-              Where to start
-            </Link>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-brand-400/50 bg-gradient-to-br from-brand-100/70 to-brand-50/50 p-3 ring-1 ring-brand-300/40">
+          <div className="flex items-start gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-brand-700 mt-0.5 shrink-0" />
+            <div>
+              <div className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-brand-900 mb-1">
+                Submission demo
+              </div>
+              <p className="text-[11px] text-ink-600 leading-snug">
+                Before/after, edge cases, and live stress tests.
+              </p>
+              <Link
+                href="/demo"
+                className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-semibold text-brand-800 hover:text-brand-900 hover:underline"
+              >
+                <Sparkles className="h-3 w-3" />
+                Open demo
+              </Link>
+            </div>
           </div>
         </div>
       </div>

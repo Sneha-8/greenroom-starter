@@ -180,10 +180,10 @@ export default async function SettlePage({
               most of the larger venues — default to spreadsheets. The CEO has
               flagged this as the company&apos;s biggest craft gap.{" "}
               <Link
-                href="/context"
+                href="/demo"
                 className="text-brand-700 font-medium hover:text-brand-800 hover:underline inline-flex items-center gap-0.5"
               >
-                Where to start <ArrowRight className="h-3 w-3" />
+                Submission demo <ArrowRight className="h-3 w-3" />
               </Link>
             </p>
           </div>

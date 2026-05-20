@@ -204,6 +204,14 @@ When you're done:
    - Your 3–5 page PRD-quality memo (PDF, Notion, or Google Doc)
    - A 5–10 minute Loom walking us through the prototype and memo together
 
+### Deal modelling slice (`new-deal-modelling-workflow`)
+
+If you are reviewing or continuing work on the **deal modelling / in-app vs settlement** submission, use branch `new-deal-modelling-workflow` and read **[submission/README.md](./submission/README.md)** for:
+
+- Clone, build, and demo URLs (hero show: `show_0368`)
+- What the branch adds vs starter `main`
+- Troubleshooting (port conflicts, wrong `/shows/shows/` URL, settle compile issues, unsupported deal types, local `MEMO.pdf`)
+
 ---
 
 ## Troubleshooting
@@ -220,10 +228,19 @@ Something else is using port 3000. Two options:
 - Mac/Linux: `lsof -ti:3000 | xargs kill -9`
 - Windows: `netstat -ano | findstr :3000` then `taskkill /PID <pid> /F`
 
+**Or use the project helper (kills 3000/3001, then starts dev):**
+```bash
+npm run dev:clean
+```
+
 **Or run on a different port:**
 ```bash
 npm run dev -- -p 3001
 ```
+
+### Show or settle URL returns 404
+
+Use a single `/shows/` segment: `/shows/show_0368`, not `/shows/shows/show_0368`.
 
 ### "Module not found" or weird build errors
 

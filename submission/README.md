@@ -124,14 +124,3 @@ npx tsx scripts/stress-test-settlement.ts
 
 See [STRESS-TEST-AUDIT.md](./STRESS-TEST-AUDIT.md) for corpus notes.
 
----
-
-## Push to your fork (candidates)
-
-`origin` may still point at `samay-cbh/greenroom-starter` (read-only). Push to your fork:
-
-```bash
-git push https://github.com/YOUR-USERNAME/greenroom-starter.git new-deal-modelling-workflow
-```
-
-Replace `YOUR-USERNAME` with your GitHub handle.

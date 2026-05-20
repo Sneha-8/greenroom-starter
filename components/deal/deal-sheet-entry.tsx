@@ -1,16 +1,27 @@
 "use client";
 
-import { DealSheetWorkflow } from "@/components/deal/deal-sheet-workflow";
+import { DealTermsHub } from "@/components/deal/deal-terms-hub";
 import type { Deal } from "@/db/schema";
 
 type Props = {
   showId: string;
   deal: Deal;
   agentName?: string | null;
+  worksheetReady: boolean;
 };
 
-export function DealSheetEntry({ showId, deal, agentName }: Props) {
+export function DealSheetEntry({
+  showId,
+  deal,
+  agentName,
+  worksheetReady,
+}: Props) {
   return (
-    <DealSheetWorkflow showId={showId} deal={deal} agentName={agentName} />
+    <DealTermsHub
+      showId={showId}
+      deal={deal}
+      agentName={agentName}
+      worksheetReady={worksheetReady}
+    />
   );
 }

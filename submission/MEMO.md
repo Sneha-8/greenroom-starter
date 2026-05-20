@@ -1,281 +1,214 @@
 # Greenroom Applied AI PM Case Study — Product Memo
 
 **Candidate:** Sneha Reddy  
-**Slice:** Deal modelling — AI-assisted deal capture + live Deal Sheet calculator  
+**Slice:** Deal modelling — keep settlement in Greenroom (one problem, end-to-end)  
 **Branch:** `feature/deal-sheet-ai-parser`  
-**Date:** May 19, 2026
+**Prototype:** Fork of [greenroom-starter](https://github.com/samay-cbh/greenroom-starter)
 
 ---
 
-## Executive summary
+## The cut (read this first)
 
-Greenroom’s settlement crisis is not a single bug. It is three compounding failures: **math that does not run** for the deals venues actually sign, **terms that live in prose** instead of structured fields, and **proof that does not travel** with the number. Eighty-two percent of customers settle in spreadsheets. Pri’s Q4 memo names settlement as the company’s largest craft gap.
+Settlement at The Crescent is not one broken feature. It is **one broken handoff**: Mariana negotiates in email, trusts prose in Greenroom, then **leaves the product** for a spreadsheet because the in-app tool cannot run the deal she signed. That context switch is where trust dies—Diego gets a number without proof, Marcus signs a screenshot, and ambiguous language (Coastal Spell) surfaces as a dispute instead of a Wednesday email.
 
-This submission ships **Deal Sheet**: paste an agent email or contract excerpt → review AI-extracted fields with source highlighting → confirm → calculator produces a **line-item settlement worksheet** Mariana can share with Diego at 2am. The slice is **deal modelling** (upstream leverage). It unlocks pre-show warnings, shareable audit trails, and agent visibility in later roadmap stages—without building those in v1.
+I did **not** try to fix settlement end-to-end. I took **deal modelling** as the single leverage point: turn agent prose into structured terms **inside the show record**, then run the same math and line sheet **on the existing settle path**—so Mariana never opens Google Sheets for the job Greenroom was hired to do.
+
+Everything else in the brief (2am walkthrough, agent comms, live forecast, dispute automation) is **downstream**. Without machine-readable deals, those features decorate an empty calculator. I built the foundation aggressively narrow so the roadmap compounds instead of shipping ten half-solutions.
 
 ---
 
-## 1. First principles: what is actually broken?
+## What is broken (one root, three symptoms)
 
-### 1.1 The 2am scene (case study)
+| Symptom | What Mariana experiences | What the data says |
+| --- | --- | --- |
+| **Tool switch** | Vs deal → “can’t settle here” → Google Sheet at 2am | ~62% of deals in the DB are outside flat + simple % of gross; **82%** of customers bypass in-app settlement (CEO memo) |
+| **Prose ≠ product** | She enters deals as free text because structured fields don’t match WME emails | Truth lives in `deal_notes_freetext`; engine ignores it |
+| **No proof in-product** | Diego: *“I want to see the math”* | Spreadsheet has every line; Greenroom shows inputs, not audit trail |
 
-At The Crescent, 2:14am Sunday: Mariana has gross from POS, fees, receipts, and a vs deal she cannot settle in-app. She uses a Google Sheet. Diego cannot trace the math. A $300 error goes to the venue or poisons the agent relationship. The case is explicit: *“The in-app tool can't handle the deal she just signed.”*
-
-### 1.2 Three layers (not one feature request)
-
-| Layer | Symptom | Evidence |
-|-------|---------|----------|
-| **Math** | Vs, % of net, door, ratchets unsupported | `dealMath.ts` handles only flat + % of gross; returns `supported: false` for vs |
-| **Capture** | Truth in `deal_notes_freetext`, not structured columns | README + schema comments; Mariana: *“I enter deals as prose because the structured fields don't model the actual deals”* |
-| **Trust** | No line sheet in-product; PDF next morning | Diego: *“I want to see the math”*; Mariana: spreadsheet has every line called out |
-
-Fixing only PDF export or only a prettier settle page does not change behavior. **The deal must be structured before show night** so math can run and proof can render.
-
-### 1.3 Root cause (one sentence)
-
-**Settlement fails because the negotiated deal never becomes machine-readable terms inside Greenroom**—so the product cannot calculate, warn, or show work.
+**Root cause (one sentence):** The negotiated deal never becomes terms the product can calculate—so Greenroom cannot be the system of record for settlement night.
 
 Mariana: *“If I knew those things on Wednesday I'd email the agent then. The Friday-night version goes much worse.”*  
-Marcus: *“I wish she could see, before a show even happens, whether the deal is going to be a clean one or a messy one.”*
-
-The Coastal Spell dispute ($720, WME) was dormant ambiguity in an 80-word email—not a calculator typo.
+That is not a request for more screens. It is a request to **stop switching tools** once the deal is known.
 
 ---
 
-## 2. Data validation
+## Why this slice—and not the others
 
-### 2.1 Deal mix (SQLite, full corpus)
+| Alternative in the brief | Why I cut it for v1 |
+| --- | --- |
+| 2am walkthrough / co-pilot UI | Needs trusted math and a line sheet first—otherwise we coach her through a broken calculator |
+| Real-time settlement forecast | Needs structured deal + ticket actuals; same upstream blocker |
+| Agent PDF / comms | Needs an artifact worth sending; spreadsheet exists because we don’t generate one |
+| Dispute resolution workflow | Coastal Spell was ambiguous **language**, not bad arithmetic—catch at capture, not after sign-off |
+| Expense automation | Real pain (½ of Wednesday), but **data entry**—orthogonal to vs math |
 
-| Deal type | Count | Share |
-|-----------|------:|------:|
-| flat | 187 | 35% |
-| vs | 188 | 35% |
-| percentage_of_net | 119 | 22% |
-| door | 29 | 5% |
-| percentage_of_gross | 14 | 3% |
-
-**~62% of deals are outside** flat + simple % of gross—the types the in-app tool supports today. Vs alone is **188 shows** at The Crescent-scale data; Mariana’s estimate of “~70% vs at this venue” directionally matches.
-
-### 2.2 Product usage
-
-- CEO memo: **18%** active in-app settlement; **82%** spreadsheets.  
-- Case: **62%** of Crescent calendar outside supported calculator.  
-- These align: unsupported deal types → spreadsheet default.
-
-### 2.3 Canonical example — The Quiet Houses (`show_0368`)
-
-**Prose (trusted):** `$6,583 vs 85% of GROSS (no expense deductions), whichever greater. Hospitality cap $500.`  
-**Structured (already in DB):** `vs`, guarantee `6583`, `0.85`, basis `gross`.  
-**Before this build:** settle page empty state — *“can't settle a vs deal yet.”*  
-**After:** Option A $6,583 vs Option B 85% × gross → **$15,310.20** artist payment with sourced line sheet (demo on branch).
-
-### 2.4 User research synthesis
-
-| Persona | Job | Quote / signal | Implication for Deal Sheet |
-|---------|-----|----------------|----------------------------|
-| **Mariana** (booker) | Settle fast, no surprises | Vs deals force spreadsheet; wants line visibility; Wednesday > Friday for ambiguity | Parse prose → structured; line sheet; deal health warnings |
-| **Diego** (TM) | Sign in 20 min with trust | *“Math is opaque”*; won't sign unexplained totals | Shareable read-only line sheet with sources |
-| **Marcus** (GM) | Approve without 10-min reviews | Signs screenshot at 2am; reputation > $720 | Future: approval on line sheet link, not lone number |
-| **Sarah** (agent) | Catch errors before TM signs | Disputes from ambiguous recoup language | Extraction warnings + recoup flags at capture time |
-| **Pri** (CEO) | Craft on settlement | 82% bypass = existential | Leading metric: in-app settle rate for vs deals |
+**Deal modelling is the smallest cut that removes the spreadsheet for the highest-volume failure mode** (standard vs at indie rooms). I validated against SQLite: **187 vs deals** in corpus; The Quiet Houses (`show_0368`) is the canonical path—`$6,583 vs 85% of GROSS` in prose, structured fields in DB, settle page previously dead.
 
 ---
 
-## 3. The slice: Deal Sheet (deal modelling)
+## What I built (one workflow, embedded—not a side demo)
 
-### 3.1 What we ship in v1
+The prototype is **one Mariana journey in the real product**, not a bolt-on playground.
 
-1. **Paste deal** on show detail — email, contract, or existing `deal_notes_freetext`.  
-2. **Extract & review** — fields with confidence (high / review / unclear) and source phrases; warnings for gross/net conflict, recoup ambiguity, tier ratchet / walkout.  
-3. **Confirm** — writes structured deal via API; Mariana always approves (AI never silent-writes).  
-4. **Vs deal math** in `dealMath.ts` — guarantee vs % of gross or net; expenses deducted per basis; full `steps[]` with sources.  
-5. **Deal Sheet UI** on `/shows/[id]/settle` — night-mode line sheet for vs; Option A/B comparison; hero total.  
-6. **Share preview** — signed read-only link (`/settle/[id]/preview?token=…`), 7-day expiry, Mariana-controlled copy.  
-7. **Deal health banner** on show detail — hospitality cap, expense cap, missing fields, recoup ambiguity.
+```
+IMPORT (prose)  →  STRUCTURED TERMS (edit & save)  →  SETTLE  →  SHARE
+   parse once         system of record              worksheet   proof link
+```
 
-### 3.2 What we cut (and why)
+**1. Show page — Deal terms** (`/shows/show_0368`)  
+
+*Structured terms (system of record)*  
+- Editable fields: deal type, guarantee, artist %, gross/net basis, expense and hospitality caps.  
+- **Settlement math reads these fields** — not the prose block.  
+- **Save terms** persists to the DB; **live preview** recalculates total to artist as she edits.  
+- At 2am she can change **85% → 84%** here without re-pasting the agent email — no loose end between capture and calculation.
+
+*Import from email (one-time path)*  
+- Paste agent prose → **Parse deal & preview settlement** → **editable review panel** (confidence + source phrases still shown).  
+- Warnings for gross/net conflict, recoup ambiguity, missing caps.  
+- **Apply & open settlement worksheet** writes structured terms; **no silent AI writes**.  
+
+*Also on show page:* **Live estimate** in header; **deal health** for Wednesday (not Friday); **Open in email / Copy draft** on ambiguous recoup language.
+
+**2. Settle page — production worksheet** (`/shows/show_0368/settle`)  
+- Full **vs line sheet**: Option A (guarantee) vs Option B (% of gross/net), every line tagged `ticketing` / `expense` / `deal` / `calc`.  
+- Worksheet is **output only** — deal terms are edited on the show, not buried in prose.  
+- **Download CSV**, print/PDF, **share preview link** (7-day read-only for Diego).  
+- **Save draft settlement** → persists `totalToArtist` + `calculationJson` on the show’s settlement record.  
+- Unsupported deals **link back to deal terms** on the show—not “go use a spreadsheet.”
+
+**3. `/demo`** — reviewer map only (before/after, edge-case matrix, live parser stress test). The product path above is what Mariana would actually use.
+
+**AI role:** Extractor proposes; Mariana confirms. Deterministic parser in the prototype proves UX and guardrails; production swaps a schema-constrained LLM with the **same contract**—I did not outsource product judgment to the model.
+
+---
+
+## What I deliberately did not build
 
 | Cut | Rationale |
-|-----|-----------|
-| Tier ratchets & walkout pots | ~⅓ of vs variants; flag + estimate standard vs only |
-| % of net & door in calculator | Next engine branch; same UI pattern |
-| Agent portal / auto-notify Sarah | Legal + auth surface; share link is MVP visibility |
-| Automated dispute detection | Reports integrity issue; different workflow |
-| Expense chasing automation | Real pain (½ Wednesday) but data-entry, not deal math |
-| Live LLM in prototype | Deterministic parser proves flow; production swaps extractor, same schema |
+| --- | --- |
+| Tier ratchets, walkout pots, door deals, % of net in engine | Flag or defer; **false precision** erodes trust faster than “not yet supported” |
+| Agent portal, auto-email Sarah, Marcus approval workflow | Policy + auth surface; share link is MVP **visibility** without a second product |
+| Automated dispute detection / badge fixes | Different slice (data integrity); I designed for **disputed + positive sign-off** messiness by not trusting badges alone |
+| Expense chasing, POS integrations | Operational pain, not deal capture |
+| New DB columns for every email quirk | **Existing schema first**—warnings + `deal_notes_freetext` + `recoups_json` at settle; new columns only when recurring and machine-actionable |
 
-**Defensible scope:** Standard vs (~⅔ of unsupported volume) + capture + line sheet + share link. One coherent 2am path for the case’s hero deal type.
-
-### 3.3 Why deal modelling, not “2am walkthrough UI”
-
-| Alternative | Why not first |
-|-------------|----------------|
-| 2am co-pilot UI | Needs trusted math underneath |
-| Agent comms / PDF v2 | Needs line sheet artifact first |
-| Dispute audit only | Needs structured calculation record |
-| Pre-show forecast | Needs structured deal first |
-
-**Deal modelling is the root.** Forecast, walkthrough, and agent collaboration are branches on the same tree (called out in roadmap §6).
+**Scope rule I used:** If it doesn’t remove the spreadsheet for a standard vs show, it’s not v1.
 
 ---
 
-## 4. End-to-end flow
+## Corpus coverage (SQLite, 537 shows)
 
-```
-BOOKING / ADVANCE          SHOW WEEK (Wed)              SHOW NIGHT (2am)
-─────────────────          ─────────────────            ────────────────
-Agent email (prose)   →    Paste → Extract → Review  →  Settle page live
-                           Deal health warnings    →    Line sheet + share
-                           Email agent if ambiguous     Diego traces lines
-                                                        Marcus gets link (v2)
-```
+| Bucket | Count | % of corpus | v1 behavior |
+| --- | --- | --- | --- |
+| **Standard vs** (no ratchet/walkout in `deal_notes_freetext`) | **131** | 24% | Full worksheet after confirm — primary v1 win |
+| **Complex vs** (ratchet / walkout language in notes) | **56** | 10% | Parse + warn; standard vs math only — no false ratchet precision |
+| **All vs** | **187** | 35% | Engine supports gross and net basis |
+| **Flat + % of gross** | 201 | 37% | Already supported; same settle path |
+| **`percentage_of_net` blocked** | **120** | 22% | Unsupported until v1.5 (engine branch, same UI) |
+| **Door blocked** | **29** | 5% | Unsupported — different math |
+| **Engine can run today** | **388** | **72%** | `flat` + `vs` + `percentage_of_gross` |
 
-### Step-by-step (Mariana)
-
-1. Open show → **Deal terms** → toggle **Paste deal**.  
-2. Paste WME email → **Extract deal terms** (~2s).  
-3. Review grid: deal type, guarantee, %, caps; yellow/red warnings.  
-4. **Confirm deal terms** → DB updated.  
-5. **Deal health** on show: hospitality tight, recoup unclear, etc.  
-6. Show night → **Settle** → Deal Sheet (dark, large tabular type) → **Share line sheet** → copy link to Diego.  
-7. Submit settlement (existing lifecycle); frozen line sheet = audit record (v2 persist).
-
-### AI usage (senior teammate, not autopilot)
-
-- Extractor proposes; **Mariana disposes**.  
-- Confidence + source span = auditability.  
-- Warnings encode domain rules (recoup inside/outside cap, gross vs net).  
-- Wrong extraction caught in 30s beats silent wrong math at 2am.
+Mariana’s pain is concentrated in **vs** (~70% of her deals per research). v1 targets the **131 standard vs** shows first; complex vs and blocked types are honest deferrals, not silent failure. See `submission/STRESS-TEST-AUDIT.md` for spot-check math.
 
 ---
 
-## 5. Design for 2am (exhaustion, stress)
+## What Mariana still suffers (and why it’s v2)
 
-| Principle | Implementation |
-|-----------|----------------|
-| **One screen, one number** | 72px hero “Total to artist” above fold |
-| **Show the work** | Every line tagged `ticketing` / `expense` / `deal` / `calc` |
-| **Vs = compare, not guess** | Side-by-side Option A / B; winner highlighted |
-| **Low cognitive load** | Night-mode sheet (ink-900) for vs settle; monospace tabular |
-| **No silent failure** | Unsupported deal types still show old empty state + inputs |
-| **Fatigue-proof trust** | Share link = Diego’s calculator replacement |
+v1 fixes the **spreadsheet handoff for calculable deals**. It does **not** fix all of settlement. From `data/transcripts/mariana.md` and Diego’s interview, three pains remain:
 
-Stress test: phone glare, TM pointing at hospitality—Mariana scrolls one sheet, not app + Sheet + receipts.
+| Pain | What she said | Why not v1 | v2 direction |
+| --- | --- | --- | --- |
+| **Expense chasing** | *“Half my Wednesday is chasing expenses… if they were ready when I sat down, that alone would change my life.”* | Operational data entry across POS, receipts, production — **orthogonal** to “deal never became terms.” Faster expenses still end in a Sheet if vs math is broken. | Expense readiness dashboard, imports, “settlement-ready” checklist before Friday |
+| **2am conversation** | Settlement is a *conversation*, not a calculation — hospitality arguments, who absorbs overages | Needs trusted line sheet first; co-pilot without math coaches a broken tool | Line-item acknowledgments, TM notes, “what we agreed in the room” on the worksheet |
+| **Paper trail** | *“No record of what happened in the room… operating on trust and short-term memory.”* | `calculationJson` freezes **math**, not verbal agreements | Audit log per line + sign-off timestamps (TM, GM) |
 
----
+**Diego’s pre-review** (partially in v1): *“On the drive between load-out and the back office, I'd love to pull up the venue's settlement on my phone.”* The **share line sheet** link is built for that — Mariana can send it **Thursday or right after doors** so the 2am meeting is “here are the two lines I’m confused about,” not 45 minutes of opaque math. v2 productizes that as “Send preview to tour manager” with read receipts.
 
-## 6. Business alignment
-
-| Stakeholder | How Deal Sheet helps |
-|-------------|----------------------|
-| **Pri / ARR** | Moves settlement from “comprehensive but mediocre” toward craft; attacks 82% bypass |
-| **Marcus** | Fewer surprise concessions; path to approve line sheet not screenshot |
-| **Agents / routing** | Fewer Monday disputes; Coastal Spell class caught Wednesday |
-| **Mariana retention** | *“Please fix this”* — removes worst weekly ritual |
-
-**North-star metric:** In-app settlement rate for vs deals at pilot venues (baseline ~0% calculator use → target **>50%** on confirmed Deal Sheet path within one quarter).
-
-**Leading indicators (prototype):**  
-- % fields confirmed without edit (target >80% on standard vs prose).  
-- Paste path adoption vs structured-only.  
-- Share link created per vs settlement.
-
-**Lagging:** Dispute rate (case: ~4.2%); agent rebooking at venue.
+Wednesday deal-health warnings + **Open in email / Copy draft** on recoup ambiguity turn Mariana’s “email the agent on Wednesday” quote into a one-click action, not a dead button.
 
 ---
 
-## 7. Edge cases, stress tests, and when we add fields
+## Prose vs structured terms (no loose end)
 
-### 7.1 Three outcomes (not binary “AI works / fails”)
+| Layer | Role |
+| --- | --- |
+| **`deal_notes_freetext`** | Import path + audit reference (what the agent wrote) |
+| **Structured fields** | What `dealMath` runs — editable before and after show night |
+| **Settlement worksheet** | Proof artifact from structured terms + box office + expenses |
 
-| Outcome | Meaning | Example |
-|---------|---------|---------|
-| **Full calculate** | Parser fills standard vs fields; Mariana confirms; line sheet runs | Quiet Houses — `$6,583 vs 85% of GROSS` |
-| **Review required** | Partial extract + warnings; confirm only after edits | Gross/net conflict; tier ratchet; Coastal Spell recoup |
-| **Cannot auto-fill** | Sparse prose; force manual type or better source doc | “Back-end deal. Talk to agent.” |
-
-The in-app demo at **`/demo`** runs six scenarios through the live parser so reviewers can stress-test this matrix.
-
-### 7.2 Ambiguous deals — product behavior
-
-- **Gross vs net in same email:** Error-level warning; no silent pick. Mariana chooses basis at confirm.  
-- **Marketing recoup without inside/outside cap:** Warn on Wednesday; recoup handled at settlement via existing `recoups_json`, not a new deal column.  
-- **Tier ratchet / walkout:** Flag “complex terms”; estimate standard vs; disclose on line sheet; full math in v1.5 via `bonuses_json`.  
-- **Missing guarantee or %:** Field stays empty with `unclear` confidence; deal_type may be `unknown` until Mariana fixes.
-
-### 7.3 Do we create new structured fields?
-
-**Default: no.** Use existing deal columns + freetext + settlement recoups.
-
-| Situation | Approach |
-|-----------|----------|
-| Standard vs, caps, basis | Existing `deals` columns |
-| Prose the parser cannot structure | Keep in `deal_notes_freetext`; block calculate until resolved |
-| Recoups, overages | `settlements.recoups_json` at settle time |
-| Tier escalators | `bonuses_json` (v1.5) |
-| New column candidate | Only if recurring, machine-actionable, and no fit in schema — e.g. walkout threshold (v2) |
-
-**Principle:** Warnings and human confirm beat schema sprawl. A bad silent field is worse than an empty one.
+Mariana’s spreadsheet already separates “deal terms” from “show math.” Greenroom now mirrors that: **paste once, edit terms directly, settle from fields.** Re-parsing email is optional, not required for every percentage tweak.
 
 ---
 
-## 8. Trade-offs (honest)
+## Design choices (2am, not demo polish)
 
-1. **Parser imperfection** — Agents write ambiguity on purpose. Human review is the feature, not a bug.  
-2. **Standard vs only** — Complex deals get warnings, not false precision.  
-3. **Share link ≠ portal** — No agent login, no enforced pre-sign review.  
-4. **Prototype parser is rules-based** — Demonstrates UX; production uses schema-constrained LLM, same contract.  
-5. **Does not fix bad emails at source** — Surfaces ambiguity earlier; structured agent confirmation is v3.
-
----
-
-## 9. Roadmap (coupled slices, post-v1)
-
-| Phase | Slice | Depends on |
-|-------|-------|------------|
-| **v1 (this)** | Deal modelling + vs math + line sheet + share | — |
-| **v1.5** | % of net + door in engine | vs scaffolding |
-| **v2** | Pre-show settlement estimate on show card | Structured deal |
-| **v2** | Marcus approval on line sheet URL | Share link |
-| **v3** | Agent notify + optional pre-sign review | Portal policy |
-| **v3** | Deal term library per agency (WME patterns) | Extraction logs |
-| **v4** | 2am walkthrough mode (TM co-view) | Trusted math + share |
+- **One product surface** — No “submission mode” as the primary path; parse and settle live on show + settle routes Mariana already has.  
+- **Three outcomes, not binary AI** — (1) calculate after confirm, (2) review required with warnings, (3) block rather than guess—see stress scenarios on `/demo`.  
+- **Show the work** — Line sheet is the trust artifact; share link replaces Diego’s “send me the Sheet.”  
+- **Wednesday > Friday** — Deal health and extraction warnings push ambiguity to the agent email, not the TM call.  
+- **Edit terms, not prose** — Settlement sheet stays read-only for deal inputs; avoids mixing negotiated terms with 2am line-item arguments.
 
 ---
 
-## 10. Validation plan
+## Trade-offs (honest)
 
-1. **Shadow week** — Mariana runs one vs show in Deal Sheet parallel to Sheet; diff totals.  
-2. **Extraction audit** — Sample 50 historical `deal_notes_freetext`; measure field accuracy.  
-3. **Diego test** — 3 TMs rate “could sign from this link alone” 1–5.  
-4. **Wednesday metric** — Count deal-health warnings acted on before show night.
+1. **Standard vs only in the engine** — ~⅔ of unsupported volume; complex deals get warnings, not invented numbers.  
+2. **Human confirm is the feature** — Parser imperfection is expected; 30s review beats silent wrong math.  
+3. **Share link ≠ agent portal** — No login or read receipts yet; the link still enables Diego’s **pre-review before the back office** if Mariana sends it early. Full agent workflow waits on v2.  
+4. **I improve Greenroom; I don’t fix agent emails** — Surfacing ambiguity earlier is v1; structured agent confirmation is later.
 
 ---
 
-## 11. How to review this submission
+## How I would validate
+
+| Test | Success signal |
+| --- | --- |
+| **Shadow week** | Mariana runs one vs show in-product parallel to her Sheet; totals match |
+| **Extraction audit** | 50 historical `deal_notes_freetext` rows—field accuracy, edit rate on confirm |
+| **Diego test** | 3 TMs: “Could sign from this link alone?” ≥4/5 |
+| **Leading metric** | % of vs shows with confirmed structured terms **before** show night |
+| **North star (pilot)** | In-app settlement completion for vs deals (baseline ~0% on calculator → **>50%** in one quarter) |
+
+---
+
+## What ships next (built on this cut only)
+
+| Phase | Slice | Why it waits |
+| --- | --- | --- |
+| **v1.5** | % of net + door in `dealMath` | Same UI; engine branch only |
+| **v2** | Pre-show TM preview workflow, expense readiness, Marcus approve-on-link, in-room agreement log | Needs trusted line sheet + share URL as substrate |
+| **v3** | Agent notify, agency term libraries (WME patterns) | Needs extraction logs + policy |
+| **v4** | 2am co-view walkthrough mode | Needs math + share as substrate |
+
+---
+
+## How to review
 
 | Artifact | Location |
-|----------|----------|
-| Code branch | `feature/deal-sheet-ai-parser` |
-| **In-app demo** | **`/demo`** — before/after, edge-case matrix, live stress test |
-| Product path | `/shows/show_0368` → Paste deal → `/shows/show_0368/settle` |
-| Memo | `submission/MEMO.md` (this file) |
-| Loom script | `submission/LOOM-SCRIPT.md` |
+| --- | --- |
+| Branch | `feature/deal-sheet-ai-parser` |
+| **Primary path** | `/shows/show_0368` → paste deal → apply → `/shows/show_0368/settle` |
+| Reviewer map | `/demo` (edge cases + live parser) |
 
-**Fork:** Push branch to your fork per README submit instructions; include memo PDF/Notion export + Loom.
-
----
-
-## Appendix: Case rubric mapping
-
-| Criterion | Response |
-|-----------|----------|
-| **Scope tightly / defend cut** | §3.2 — vs standard only; modelling not full settlement platform |
-| **Take it deep** | Vs math paths (gross vs net), extraction confidence, Coastal Spell class warnings |
-| **Show reasoning / trade-offs** | §7, §3.3 alternatives table |
-| **Design for humans (2am)** | §5 |
-| **AI amplifies judgment** | §4 — confirm gate, no silent writes |
+```bash
+git clone https://github.com/samay-cbh/greenroom-starter
+cd greenroom-starter && git checkout feature/deal-sheet-ai-parser
+npm install && npm run db:reset && npm run dev
+```
 
 ---
 
-*“We're winning on completeness and losing on craft.”* — Pri Shankar, Q4 memo. Deal Sheet is the craft bet on the moment agents remember.
+## Rubric (how this maps)
+
+| Principle | Where |
+| --- | --- |
+| **Scope tightly. Defend the cut.** | One problem: tool switch; one slice: deal modelling; §What I did not build, §What Mariana still suffers |
+| **Take it deep.** | Vs math, editable structured terms E2E, corpus coverage (131/56/120), Coastal Spell-class warnings |
+| **Show reasoning.** | §Why not others, §Trade-offs, §Corpus coverage |
+| **Design for humans (2am).** | §Design choices; settle worksheet + share, not hero UI theater |
+| **AI as senior teammate.** | Confirm gate, warnings, no silent writes |
+
+---
+
+*Pri: “We’re winning on completeness and losing on craft.”* This submission bets craft on the moment venues leave Greenroom—and makes the product the place Mariana finishes the night, not the place she opens a spreadsheet.

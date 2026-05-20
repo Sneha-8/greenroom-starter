@@ -57,7 +57,7 @@ export function Sidebar() {
                 Submission demo
               </div>
               <p className="text-[11px] text-ink-600 leading-snug">
-                Before/after, edge cases, and live stress tests.
+                Reviewer map into the embedded Deal Sheet flow.
               </p>
               <Link
                 href="/demo"

@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   FileWarning,
-  ArrowRight,
   Check,
   AlertTriangle,
   Mail,
@@ -13,6 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { getShowById } from "@/lib/queries";
+import { buildShowSettlement } from "@/lib/showSettlement";
 import {
   Card,
   CardContent,
@@ -22,15 +22,12 @@ import {
   Field,
 } from "@/components/ui/card";
 import { StatusBadge, DealTypeBadge, PlainBadge } from "@/components/ui/badge";
-import { calculateSettlement } from "@/lib/dealMath";
-import { SettlementLineSheet } from "@/components/settlement/settlement-line-sheet";
-import { SharePreviewButton } from "@/components/settlement/share-preview-button";
+import { SettleWorksheet } from "@/components/settlement/settle-worksheet";
 import {
   formatMoney,
   formatShowDateFull,
 } from "@/lib/format";
 import type { Settlement, Recoup } from "@/db/schema";
-import { Logomark } from "@/components/brand/logo";
 
 const RECOUP_LABELS: Record<Recoup["category"], string> = {
   marketing: "Marketing",
@@ -64,12 +61,7 @@ export default async function SettlePage({
     );
   }
 
-  const calc = calculateSettlement({
-    deal,
-    ticketSales,
-    expenses,
-    venueCapacity: data.venue?.capacity ?? undefined,
-  });
+  const { calc, exports } = buildShowSettlement(data);
   const grossSoFar = ticketSales.reduce((sum, t) => sum + t.gross, 0);
   const totalFees = ticketSales.reduce((sum, t) => sum + t.fees, 0);
   const totalExpenses = expenses
@@ -80,16 +72,10 @@ export default async function SettlePage({
   const isDisputed = settlement?.status === "disputed" || settlement?.status === "revised" || !!settlement?.disputedAt;
   const disputedRecoupValue = disputedRecoups.reduce((s, r) => s + r.amount, 0);
 
-  const isVsSupported = calc.supported && deal.dealType === "vs";
-
   return (
     <div
       className={`px-12 py-10 max-w-7xl ${
-        isDisputed
-          ? "bg-gradient-to-b from-rose-50/30 via-canvas to-canvas"
-          : isVsSupported
-            ? "bg-gradient-to-b from-ink-900/5 via-canvas to-canvas min-h-screen"
-            : ""
+        isDisputed ? "bg-gradient-to-b from-rose-50/30 via-canvas to-canvas" : ""
       }`}
     >
       <BackLink showId={show.id} />
@@ -139,9 +125,11 @@ export default async function SettlePage({
       )}
 
       <div className="space-y-6 mt-6">
-        {!calc.supported ? (
+        {!calc || !calc.supported || !exports ? (
           <UnsupportedDeal
-            dealType={calc.dealType}
+            dealType={calc && !calc.supported ? calc.dealType : deal.dealType}
+            reason={calc && !calc.supported ? calc.reason : undefined}
+            showId={show.id}
             deal={deal}
             existingSettlement={settlement}
             grossSoFar={grossSoFar}
@@ -151,12 +139,56 @@ export default async function SettlePage({
             expenseRowCount={expenses.length}
           />
         ) : (
-          <SupportedSettlement
-            calc={calc}
-            existingSettlement={settlement}
-            showId={show.id}
-            dealType={deal.dealType}
-          />
+          <Card accent="brand">
+            <CardHeader>
+              <div>
+                <CardTitle>Settlement worksheet</CardTitle>
+                <CardDescription>
+                  Line-by-line math from deal terms, box office, and expenses.
+                  Download or share when you are ready to send to the artist team.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <SettleWorksheet
+                showId={show.id}
+                calc={calc}
+                exports={exports}
+                artistName={artist?.name ?? "Show"}
+                existingTotal={settlement?.totalToArtist}
+                recoups={recoups}
+              />
+            </CardContent>
+          </Card>
+        )}
+
+        {calc && calc.supported && calc.bonusesNotTriggered.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Bonuses not triggered</CardTitle>
+              <CardDescription>
+                Structured bonuses on this deal that did not hit this show.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-ink-100/80">
+              {calc.bonusesNotTriggered.map((b, i) => (
+                <div
+                  key={i}
+                  className="py-3 flex items-baseline justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13px] text-ink-600">{b.label}</div>
+                    <div className="text-[11.5px] text-ink-400 mt-0.5">
+                      {b.reason}
+                    </div>
+                  </div>
+                  <div className="text-[12.5px] text-ink-300 font-mono tabular line-through">
+                    {formatMoney(b.amount)}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         )}
 
         {recoups.length > 0 && <RecoupsSection recoups={recoups} />}
@@ -166,29 +198,6 @@ export default async function SettlePage({
         )}
       </div>
 
-      <div className="mt-16 pt-10 border-t border-ink-200/60">
-        <div className="flex gap-4 items-start max-w-3xl">
-          <Logomark size={40} className="shrink-0" />
-          <div>
-            <h2 className="font-display text-[20px] font-medium text-ink-900 mb-2" style={{ letterSpacing: "-0.02em" }}>
-              You&apos;re looking at the seam this case study is about.
-            </h2>
-            <p className="text-[13px] text-ink-500 leading-relaxed">
-              Greenroom&apos;s in-app settlement tool was built early in the
-              company&apos;s history, when most deals were flat guarantees.
-              About 18% of customers actively use it; the other 82% — including
-              most of the larger venues — default to spreadsheets. The CEO has
-              flagged this as the company&apos;s biggest craft gap.{" "}
-              <Link
-                href="/demo"
-                className="text-brand-700 font-medium hover:text-brand-800 hover:underline inline-flex items-center gap-0.5"
-              >
-                Submission demo <ArrowRight className="h-3 w-3" />
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -374,6 +383,8 @@ function LifecycleBar({
 
 function UnsupportedDeal({
   dealType,
+  reason,
+  showId,
   deal,
   existingSettlement,
   grossSoFar,
@@ -383,6 +394,8 @@ function UnsupportedDeal({
   expenseRowCount,
 }: {
   dealType: string;
+  reason?: string;
+  showId: string;
   deal: NonNullable<Awaited<ReturnType<typeof getShowById>>>["deal"];
   existingSettlement: NonNullable<
     Awaited<ReturnType<typeof getShowById>>
@@ -409,12 +422,20 @@ function UnsupportedDeal({
             <FileWarning className="h-5 w-5 text-amber-700" />
           </div>
           <h2 className="font-display text-[22px] font-medium text-ink-900 mb-2" style={{ letterSpacing: "-0.02em" }}>
-            The in-app tool can&apos;t settle a {friendly[dealType] ?? dealType} yet.
+            {dealType === "vs"
+              ? "Deal terms need a refresh before the worksheet can run."
+              : `The in-app worksheet doesn't support ${friendly[dealType] ?? dealType} deals yet.`}
           </h2>
           <p className="text-[13px] text-ink-500 max-w-md mx-auto leading-relaxed">
-            Mariana would do this on a Google Sheet at 2am tonight. The inputs
-            are below — but the math doesn&apos;t happen here.
+            {reason ??
+              "Paste the agent email on the show page, confirm structured terms, then return here."}
           </p>
+          <Link
+            href={`/shows/${showId}`}
+            className="inline-flex mt-5 text-[13px] font-medium text-brand-700 hover:text-brand-800 hover:underline"
+          >
+            Go to deal terms
+          </Link>
         </CardContent>
       </Card>
 
@@ -495,110 +516,6 @@ function UnsupportedDeal({
                 {formatMoney(existingSettlement.totalToArtist)}
               </span>
             </div>
-          </CardContent>
-        </Card>
-      )}
-    </>
-  );
-}
-
-function SupportedSettlement({
-  calc,
-  existingSettlement,
-  showId,
-  dealType,
-}: {
-  calc: Extract<
-    ReturnType<typeof calculateSettlement>,
-    { supported: true }
-  >;
-  existingSettlement: NonNullable<
-    Awaited<ReturnType<typeof getShowById>>
-  >["settlement"];
-  showId: string;
-  dealType: string;
-}) {
-  const nightMode = dealType === "vs";
-
-  return (
-    <>
-      <div className="flex justify-end mb-4">
-        <SharePreviewButton showId={showId} />
-      </div>
-
-      {/* Hero number */}
-      <div className="text-center py-10 mb-2">
-        <div className="eyebrow text-[10px] text-ink-400 mb-3">Total to artist</div>
-        <div
-          className="text-[72px] font-mono tabular font-bold text-ink-900 leading-none"
-          style={{ letterSpacing: "-0.03em" }}
-        >
-          {formatMoney(calc.totalToArtist)}
-        </div>
-        {existingSettlement && (
-          <div className="mt-3">
-            {existingSettlement.status === "paid" ? (
-              <PlainBadge variant="brand">Paid</PlainBadge>
-            ) : existingSettlement.status === "signed" ||
-              existingSettlement.status === "finalized" ? (
-              <PlainBadge variant="brand">Signed</PlainBadge>
-            ) : existingSettlement.status === "disputed" ? (
-              <PlainBadge variant="rose">Disputed</PlainBadge>
-            ) : null}
-          </div>
-        )}
-        {existingSettlement?.totalToArtist != null &&
-          existingSettlement.totalToArtist !== calc.totalToArtist && (
-          <div className="text-[12px] text-ink-400 mt-2">
-            Originally settled at{" "}
-            <span className="font-mono tabular text-ink-600">
-              {formatMoney(existingSettlement.totalToArtist)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      <Card accent="brand">
-        <CardHeader>
-          <div>
-            <CardTitle>Deal Sheet — settlement worksheet</CardTitle>
-            <CardDescription className="font-mono text-[12px]">
-              {calc.finalFormula}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0 overflow-hidden">
-          <SettlementLineSheet calc={calc} nightMode={nightMode} />
-        </CardContent>
-      </Card>
-
-      {calc.bonusesNotTriggered.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Bonuses not triggered</CardTitle>
-            <CardDescription>
-              Structured bonuses on this deal that didn&apos;t hit. Shown for
-              transparency — useful when the agent asks &quot;what about that
-              gross threshold bonus?&quot;
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y divide-ink-100/80">
-            {calc.bonusesNotTriggered.map((b, i) => (
-              <div
-                key={i}
-                className="py-3 flex items-baseline justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] text-ink-600">{b.label}</div>
-                  <div className="text-[11.5px] text-ink-400 mt-0.5">
-                    {b.reason}
-                  </div>
-                </div>
-                <div className="text-[12.5px] text-ink-300 font-mono tabular line-through">
-                  {formatMoney(b.amount)}
-                </div>
-              </div>
-            ))}
           </CardContent>
         </Card>
       )}
@@ -689,31 +606,5 @@ function SignoffSection({ settlement }: { settlement: Settlement }) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function Row({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
-  return (
-    <div className="flex items-baseline justify-between py-2.5">
-      <div>
-        <div className="text-[13px] text-ink-600">{label}</div>
-        {note && (
-          <div className="text-[11.5px] text-ink-400 mt-0.5 max-w-md leading-snug">
-            {note}
-          </div>
-        )}
-      </div>
-      <div className="text-[13.5px] text-ink-900 font-mono tabular">
-        {value}
-      </div>
-    </div>
   );
 }

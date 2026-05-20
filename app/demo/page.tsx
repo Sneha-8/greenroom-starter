@@ -21,29 +21,29 @@ import {
 const TOUR_STEPS = [
   {
     n: 1,
-    title: "Before — the seam",
-    body: "Open a vs show settle page without Deal Sheet. The starter product shows inputs but no math.",
+    title: "Before — settlement dead end",
+    body: "Same Greenroom show page you already use. Vs deals still hit the old empty settle state until terms are captured.",
     href: "/shows/show_0023/settle",
-    cta: "See unsupported flow",
+    cta: "Unsupported worksheet",
   },
   {
     n: 2,
-    title: "Capture — paste the deal",
-    body: "Mariana pastes agent prose. AI extracts fields with confidence + source quotes. She confirms.",
+    title: "Capture — deal terms on the show",
+    body: "On the show, Mariana pastes the agent email in Deal terms, reviews extraction, and applies. Live estimate appears in the header.",
     href: "/shows/show_0368",
     cta: "The Quiet Houses",
   },
   {
     n: 3,
-    title: "After — line sheet at 2am",
-    body: "Vs calculator runs. Option A vs B, every line sourced. Night-mode sheet for settlement night.",
+    title: "Settle — full worksheet in product",
+    body: "Settle show opens the line-item worksheet: downloads, print, save draft, and vs Option A/B math — not a side demo.",
     href: "/shows/show_0368/settle",
-    cta: "Open Deal Sheet",
+    cta: "Open settlement worksheet",
   },
   {
     n: 4,
     title: "Trust — share with tour manager",
-    body: "Read-only preview link. Diego traces math without a spreadsheet.",
+    body: "From the worksheet toolbar: read-only preview link for Diego. Same page Mariana uses at 2am.",
     href: "/shows/show_0368/settle",
     cta: "Share line sheet",
   },
@@ -73,11 +73,11 @@ export default function DemoPage() {
               See what changed — and what we deliberately did not guess
             </h1>
             <p className="text-[14px] text-ink-600 mt-3 leading-relaxed max-w-2xl">
-              The starter repo shows a deliberately mediocre settlement product.
-              This page walks reviewers through the slice:{" "}
-              <strong className="font-medium text-ink-900">deal modelling</strong>{" "}
-              — prose to structured terms to auditable math. Stress-test edge
-              cases below.
+              Deal Sheet is embedded in the real show and settlement flows — not a
+              bolt-on playground. This page is a reviewer map into{" "}
+              <strong className="font-medium text-ink-900">deal modelling</strong>:
+              prose to structured terms to auditable math. Stress tests use the
+              same parser as production.
             </p>
           </div>
         </div>

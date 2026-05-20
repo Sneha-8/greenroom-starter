@@ -2,8 +2,9 @@
 
 | File | Purpose |
 |------|---------|
-| [MEMO.md](./MEMO.md) | 3–5 page PRD-quality product memo (export to PDF for hiring team) |
-| [LOOM-SCRIPT.md](./LOOM-SCRIPT.md) | 5–10 minute walkthrough script |
+| MEMO.pdf (gitignored) | 2-page memo; download via gist link (not in repo) |
+| [MEMO.md](./MEMO.md) | Long-form draft (optional) |
+| `generate_memo_pdf.py` | Regenerate PDF after edits |
 
 **Branch:** `feature/deal-sheet-ai-parser`
 

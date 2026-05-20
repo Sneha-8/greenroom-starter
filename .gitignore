@@ -22,6 +22,9 @@
 
 # misc
 .DS_Store
+submission/.pdf-venv/
+submission/MEMO.pdf
+greenroom-starter/
 *.pem
 
 # debug

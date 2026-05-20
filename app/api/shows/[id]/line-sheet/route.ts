@@ -4,6 +4,10 @@ import { parseDealFromText } from "@/lib/parseDeal";
 import { mergeParsedDeal } from "@/lib/mergeParsedDeal";
 import { calculateSettlement } from "@/lib/dealMath";
 import { formatLineSheetCsv, formatLineSheetText } from "@/lib/lineSheetExport";
+import {
+  applyStructuredTerms,
+  type StructuredDealTerms,
+} from "@/lib/structuredDealTerms";
 
 export async function POST(
   request: Request,
@@ -11,20 +15,35 @@ export async function POST(
 ) {
   try {
     const { id: showId } = await params;
-    const body = (await request.json()) as { text?: string };
-
-    const text = body.text?.trim();
-    if (!text) {
-      return NextResponse.json({ error: "text is required" }, { status: 400 });
-    }
+    const body = (await request.json()) as {
+      text?: string;
+      terms?: StructuredDealTerms;
+    };
 
     const data = await getShowById(showId);
     if (!data?.deal) {
       return NextResponse.json({ error: "Show or deal not found" }, { status: 404 });
     }
 
-    const parsed = parseDealFromText(text);
-    const mergedDeal = mergeParsedDeal(data.deal, parsed, text);
+    const text =
+      body.text?.trim() ?? data.deal.dealNotesFreetext?.trim() ?? "";
+
+    if (!text && !body.terms) {
+      return NextResponse.json(
+        { error: "text or terms is required" },
+        { status: 400 },
+      );
+    }
+
+    const parsed = text ? parseDealFromText(text) : null;
+    let mergedDeal = data.deal;
+
+    if (parsed && text) {
+      mergedDeal = mergeParsedDeal(data.deal, parsed, text);
+    }
+    if (body.terms) {
+      mergedDeal = applyStructuredTerms(mergedDeal, body.terms);
+    }
 
     const calc = calculateSettlement({
       deal: mergedDeal,
@@ -37,7 +56,7 @@ export async function POST(
       artistName: data.artist?.name ?? "Unknown artist",
       showDate: data.show.date,
       venueName: data.venue?.name,
-      dealNotes: text,
+      dealNotes: text || data.deal.dealNotesFreetext || undefined,
     };
 
     if (!calc.supported) {

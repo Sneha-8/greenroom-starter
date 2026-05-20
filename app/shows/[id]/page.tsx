@@ -20,8 +20,11 @@ import { StatusBadge, DealTypeBadge, PlainBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseBonuses } from "@/lib/dealMath";
 import { getDealHealthWarnings } from "@/lib/dealHealth";
+import { buildShowSettlement } from "@/lib/showSettlement";
 import { DealSheetEntry } from "@/components/deal/deal-sheet-entry";
+import { PersistedDealTermsEditor } from "@/components/deal/persisted-deal-terms-editor";
 import { DealHealthBanner } from "@/components/deal/deal-health-banner";
+import { SettlementPreviewStrip } from "@/components/settlement/settlement-preview-strip";
 import {
   formatMoney,
   formatMoneyCompact,
@@ -81,6 +84,11 @@ export default async function ShowDetailPage({
     ? getDealHealthWarnings({ deal, expenses })
     : [];
 
+  const { calc: settlementCalc } = deal ? buildShowSettlement(data) : { calc: null };
+  const worksheetReady =
+    settlementCalc != null &&
+    settlementCalc.supported === true;
+
   const isDisputed = settlement?.status === "disputed";
 
   return (
@@ -138,14 +146,35 @@ export default async function ShowDetailPage({
           <MiniStat label="Gross" value={formatMoneyCompact(grossSoFar)} />
           <MiniStat label="Tickets" value={String(totalTickets)} />
           <MiniStat label="Expenses" value={formatMoneyCompact(totalExpenses)} />
-          {settlement?.totalToArtist != null && (
-            <MiniStat label="To artist" value={formatMoneyCompact(settlement.totalToArtist)} accent />
-          )}
+          {settlementCalc && settlementCalc.supported ? (
+            <MiniStat
+              label="Est. to artist"
+              value={formatMoneyCompact(settlementCalc.totalToArtist)}
+              accent
+            />
+          ) : settlement?.totalToArtist != null ? (
+            <MiniStat
+              label="To artist"
+              value={formatMoneyCompact(settlement.totalToArtist)}
+              accent
+            />
+          ) : null}
         </div>
       </div>
 
       <div className="px-12 pb-12">
-        {deal && <DealHealthBanner warnings={dealHealthWarnings} />}
+        {deal && (
+          <DealHealthBanner
+            warnings={dealHealthWarnings}
+            emailContext={{
+              agentEmail: agent?.email,
+              agentName: agent?.name,
+              artistName: artist?.name ?? "Show",
+              showDateLabel: formatShowDateFull(show.date),
+              dealNotesFreetext: deal.dealNotesFreetext,
+            }}
+          />
+        )}
 
         {show.internalNotes && (
           <div className="mb-8 mt-1 rounded-lg bg-amber-50/50 ring-1 ring-amber-200/60 p-5 flex gap-3">
@@ -168,8 +197,9 @@ export default async function ShowDetailPage({
               <div>
                 <CardTitle>Deal terms</CardTitle>
                 <CardDescription>
-                  What was negotiated. Mariana enters this from the email
-                  thread with the agent.
+                  Structured terms drive settlement math. Import from email once,
+                  then edit fields directly — no need to change prose for every
+                  tweak.
                 </CardDescription>
               </div>
               {deal && <DealTypeBadge type={deal.dealType} />}
@@ -177,44 +207,7 @@ export default async function ShowDetailPage({
             <CardContent className="space-y-5">
               {deal ? (
                 <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <Field
-                      label="Guarantee"
-                      mono
-                      value={
-                        deal.guaranteeAmount != null
-                          ? formatMoney(deal.guaranteeAmount)
-                          : "—"
-                      }
-                    />
-                    <Field
-                      label="Percentage"
-                      mono
-                      value={
-                        deal.percentage != null
-                          ? `${(deal.percentage * 100).toFixed(0)}% ${deal.percentageBasis ? `of ${deal.percentageBasis}` : ""}`
-                          : "—"
-                      }
-                    />
-                    <Field
-                      label="Expense cap"
-                      mono
-                      value={
-                        deal.expenseCap != null
-                          ? formatMoney(deal.expenseCap)
-                          : "—"
-                      }
-                    />
-                    <Field
-                      label="Hospitality cap"
-                      mono
-                      value={
-                        deal.hospitalityCap != null
-                          ? formatMoney(deal.hospitalityCap)
-                          : "—"
-                      }
-                    />
-                  </div>
+                  <PersistedDealTermsEditor showId={show.id} deal={deal} />
 
                   {bonuses.length > 0 && (
                     <div className="rounded-lg ring-1 ring-brand-200/50 bg-brand-50/20 p-4">
@@ -250,6 +243,7 @@ export default async function ShowDetailPage({
                     showId={show.id}
                     deal={deal}
                     agentName={agent?.name}
+                    worksheetReady={worksheetReady}
                   />
 
                   {deal.dealNotesFreetext && (

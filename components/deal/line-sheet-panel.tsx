@@ -101,7 +101,7 @@ export function LineSheetPanel({
           </Button>
         </div>
       </div>
-      <SettlementLineSheet calc={calc} nightMode />
+      <SettlementLineSheet calc={calc} />
     </div>
   );
 }

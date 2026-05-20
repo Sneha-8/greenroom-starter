@@ -210,7 +210,7 @@ If you are reviewing or continuing work on the **deal modelling / in-app vs sett
 
 - Clone, build, and demo URLs (hero show: `show_0368`)
 - What the branch adds vs starter `main`
-- Troubleshooting (port conflicts, wrong `/shows/shows/` URL, settle compile issues, unsupported deal types, local `MEMO.pdf`)
+- Troubleshooting (port conflicts, wrong `/shows/shows/` URL, settle compile issues, unsupported deal types)
 
 ---
 

@@ -96,8 +96,8 @@ SELECT COUNT(*) FROM deals WHERE deal_type='vs'
 
 ### Suggested before submission demo
 
-- [x] Memo: Mariana v2 pains (expenses, conversation, paper trail) — `submission/MEMO.md`
-- [x] Memo + audit: standard vs (131) / complex vs (56) / blocked % of net (120)
+- [x] Mariana v2 pains covered in product memo (expenses, conversation, paper trail)
+- [x] Corpus audit: standard vs (131) / complex vs (56) / blocked % of net (120)
 - [x] Deal health: working agent email draft (mailto + copy)
 - [ ] Walk `show_0023` on video to prove **net vs** works (demo matrix says “full” — now true in product).
 - [ ] On Coastal Spell settle, point at recoup footnote + disputed recoups card.

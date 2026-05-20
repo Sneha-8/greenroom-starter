@@ -266,10 +266,7 @@ export default function DemoPage() {
       </p>
       <DemoStressTest />
 
-      <div className="mt-12 pt-8 border-t border-ink-200/60 flex flex-wrap items-center justify-between gap-4">
-        <span className="text-[12px] text-ink-400">
-          Full memo: <code className="font-mono">submission/MEMO.md</code>
-        </span>
+      <div className="mt-12 pt-8 border-t border-ink-200/60 flex flex-wrap items-center justify-end gap-4">
         <Link
           href="/shows/show_0368/settle"
           className="inline-flex items-center gap-2 text-[13px] font-medium text-brand-700 hover:underline"

@@ -1,14 +1,13 @@
 # Case study submission — Deal modelling
 
 **Repo:** [Sneha-8/greenroom-starter](https://github.com/Sneha-8/greenroom-starter)  
-**Branch:** `new-deal-modelling-workflow`  
-**Memo:** `MEMO.pdf` (local only, attach separately — not in repo)
+**Branch:** `new-deal-modelling-workflow`
 
 | File | Purpose |
 |------|---------|
-| [MEMO.md](./MEMO.md) | Long-form product memo (in repo) |
-| `generate_memo_pdf.py` | Regenerate 2-page PDF locally → `submission/MEMO.pdf` (gitignored) |
 | [STRESS-TEST-AUDIT.md](./STRESS-TEST-AUDIT.md) | Corpus stress test notes |
+
+Product memo is submitted separately (PDF), not in this repo.
 
 ---
 
@@ -114,17 +113,6 @@ rm -rf node_modules .next
 npm install
 npm run build
 ```
-
-### Regenerate local memo PDF
-
-```bash
-cd submission
-python3 -m venv .pdf-venv
-.pdf-venv/bin/pip install fpdf2
-.pdf-venv/bin/python generate_memo_pdf.py
-```
-
-Output: `submission/MEMO.pdf` (gitignored — submit separately).
 
 ### Stress test (optional)
 

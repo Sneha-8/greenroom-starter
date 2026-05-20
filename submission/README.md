@@ -1,12 +1,12 @@
-# Case study submission — Deal Sheet
+# Case study submission — Deal modelling
 
 | File | Purpose |
 |------|---------|
-| MEMO.pdf (gitignored) | 2-page memo; download via gist link (not in repo) |
-| [MEMO.md](./MEMO.md) | Long-form draft (optional) |
-| `generate_memo_pdf.py` | Regenerate PDF after edits |
+| [MEMO.md](./MEMO.md) | Long-form product memo (in repo) |
+| `generate_memo_pdf.py` | Regenerate 2-page PDF locally (`submission/MEMO.pdf`, gitignored) |
+| [STRESS-TEST-AUDIT.md](./STRESS-TEST-AUDIT.md) | Corpus stress test notes |
 
-**Branch:** `feature/deal-sheet-ai-parser`
+**Branch:** `new-deal-modelling-workflow`
 
 **Quick demo**
 
